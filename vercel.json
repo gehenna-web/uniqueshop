@@ -1,0 +1,11 @@
+{
+  "builds": [
+    {
+      "src": "unique_shop/wsgi.py",
+      "use": "@vercel/python"
+    }
+  ],
+  "routes": [
+    { "src": "/(.*)", "dest": "unique_shop/wsgi.py" }
+  ]
+}

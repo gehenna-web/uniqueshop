@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 330 72" width="330" height="72" role="img" aria-label="Unique Shop">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8fd8ff"/>
+      <stop offset="1" stop-color="#1b8cff"/>
+    </linearGradient>
+    <linearGradient id="h" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(4 4)">
+    <path d="M22 24v-4a10 10 0 0 1 20 0v4" fill="none" stroke="#1b8cff" stroke-width="4.5" stroke-linecap="round"/>
+    <rect x="8" y="20" width="48" height="40" rx="12" fill="url(#g)"/>
+    <rect x="8" y="20" width="48" height="20" rx="12" fill="url(#h)"/>
+    <path d="M24 31v9a8 8 0 0 0 16 0v-9" fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M54 2l2 5.2L61.2 9 56 11l-2 5.2L52 11l-5.2-2L52 7.2z" fill="#bfe8ff" stroke="#fff" stroke-width="1"/>
+  </g>
+  <text x="82" y="42" font-family="'Playfair Display', Georgia, serif" font-size="34" font-weight="700" fill="#14202e" letter-spacing="0.5">Unique</text>
+  <text x="196" y="42" font-family="'Poppins', Arial, sans-serif" font-size="34" font-weight="600" fill="#1b8cff" letter-spacing="0.5">Shop</text>
+  <text x="83" y="62" font-family="'Poppins', Arial, sans-serif" font-size="10.5" font-weight="500" fill="#7a8a99" letter-spacing="4.2">WEAR YOUR STYLE</text>
+</svg>
