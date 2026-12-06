@@ -1,0 +1,14 @@
+{% extends "store/base.html" %}
+{% load humanize %}
+{% block title %}Order not confirmed yet — Unique Shop{% endblock %}
+{% block content %}
+<div class="wrap"><div class="center-card panel">
+  <div class="big-ico warn">⏳</div>
+  <h1>Your order is not placed yet</h1>
+  <p class="muted">{% if was_failed %}We could not confirm your payment.{% else %}Your order is saved, but we have not confirmed payment yet.{% endif %} Nothing has been charged without confirmation. Complete payment to place your order.</p>
+  <span class="ref">{{ order.reference }}</span>
+  <p><b>Total: {{ CURRENCY }}{{ order.total|floatformat:0|intcomma }}</b></p>
+  <a class="btn" href="{% url 'pay' order.reference %}">Pay now</a>
+  <a class="btn ghost" href="{% url 'cart' %}">Back to bag</a>
+</div></div>
+{% endblock %}

@@ -1,0 +1,48 @@
+{% extends "store/base.html" %}
+{% load static humanize %}
+{% block title %}{{ product.name }} — Unique Shop{% endblock %}
+{% block content %}
+<div class="wrap">
+  <div class="detail">
+    <div class="stage">
+      <div class="big">
+        {% if product.image %}<img src="{{ product.image.url }}" alt="{{ product.name }}">
+        {% else %}<div class="noimg"><img src="{% static 'store/img/logo-mark.svg' %}" alt=""></div>{% endif %}
+      </div>
+    </div>
+    <div>
+      <a class="muted" href="{% url 'category' product.category.slug %}">← {{ product.category.name }}</a>
+      <h1 style="margin-top:8px">{{ product.name }}</h1>
+      <div class="price-big">{{ CURRENCY }}{{ product.price|floatformat:0|intcomma }}{% if product.old_price %}<s>{{ CURRENCY }}{{ product.old_price|floatformat:0|intcomma }}</s>{% endif %}</div>
+      <p class="muted">{{ product.description }}</p>
+
+      {% if product.stock > 0 %}
+      <form method="post" action="{% url 'cart_add' product.id %}">{% csrf_token %}
+        {% if sizes %}
+          <b>Size</b>
+          <div class="sizes">
+            {% for s in sizes %}<input type="radio" name="size" id="s{{ s }}" value="{{ s }}" {% if s == 'M' %}checked{% endif %}><label for="s{{ s }}">{{ s }}</label>{% endfor %}
+          </div>
+        {% endif %}
+        <div class="buy-row">
+          <div class="qty"><button type="button" data-step="-">−</button><input type="number" name="qty" value="1" min="1" max="{{ product.stock }}"><button type="button" data-step="+">+</button></div>
+          <button class="btn" type="submit">Add to bag</button>
+        </div>
+        <small class="muted">{% if product.stock < 6 %}Only {{ product.stock }} left!{% else %}In stock{% endif %}</small>
+      </form>
+      {% else %}<p class="tag out" style="position:static;display:inline-block">Sold out</p>{% endif %}
+
+      <div class="trust">
+        <div>Pay securely online (card, transfer or USSD)</div>
+        <div>Your order is confirmed in our system before it ships</div>
+        <div>Easy returns within 7 days</div>
+      </div>
+    </div>
+  </div>
+
+  {% if related %}
+  <div class="sec-head"><h2>You may also like</h2></div>
+  <div class="grid" style="padding-bottom:60px">{% for p in related %}{% include "store/_card.html" %}{% endfor %}</div>
+  {% endif %}
+</div>
+{% endblock %}

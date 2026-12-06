@@ -1,0 +1,69 @@
+{% load static humanize %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Unique Shop — Wear Your Style{% endblock %}</title>
+  <meta name="description" content="Unique Shop: clothes, shoes, perfume and jewelry. Pay securely online and get your order delivered.">
+  <link rel="icon" href="{% static 'store/img/logo-mark.svg' %}" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'store/css/style.css' %}">
+</head>
+<body {% block bodyattrs %}{% endblock %}>
+<div class="orbs"><span></span><span></span><span></span><span></span></div>
+
+<div class="topbar">Secure online payment &nbsp;•&nbsp; Nationwide delivery &nbsp;•&nbsp; Easy returns</div>
+
+<header class="site">
+  <div class="wrap nav">
+    <a class="brand" href="{% url 'home' %}" aria-label="Unique Shop home">
+      <img src="{% static 'store/img/logo-mark.svg' %}" alt="">
+      <span class="brand-text">Unique <b>Shop</b><small>WEAR YOUR STYLE</small></span>
+    </a>
+    <nav class="links" id="links">
+      <a href="{% url 'product_list' %}">All</a>
+      {% for c in nav_categories %}<a href="{% url 'category' c.slug %}">{{ c.name }}</a>{% endfor %}
+    </nav>
+    <form class="search" action="{% url 'product_list' %}" role="search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input name="q" placeholder="Search dresses, sneakers, perfume…" value="{{ q|default:'' }}" aria-label="Search">
+    </form>
+    <div class="icons">
+      {% if user.is_authenticated %}
+        <a class="icon-btn" href="{% url 'my_orders' %}" title="My orders"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg></a>
+      {% else %}
+        <a class="icon-btn" href="{% url 'login' %}" title="Sign in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg></a>
+      {% endif %}
+      <a class="icon-btn" href="{% url 'cart' %}" title="Shopping bag">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 7h12l1 13H5L6 7Z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg>
+        {% if cart_count %}<span class="badge">{{ cart_count }}</span>{% endif %}
+      </a>
+      <button class="icon-btn menu-toggle" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    </div>
+  </div>
+</header>
+
+{% if messages %}<div class="msgs">{% for m in messages %}<div class="msg {{ m.tags }}">{{ m }}</div>{% endfor %}</div>{% endif %}
+
+<main>{% block content %}{% endblock %}</main>
+
+<footer class="site">
+  <div class="wrap">
+    <div class="fgrid">
+      <div>
+        <a class="brand" href="{% url 'home' %}"><img src="{% static 'store/img/logo-mark.svg' %}" alt=""><span class="brand-text">Unique <b>Shop</b></span></a>
+        <p class="muted" style="max-width:300px">Everything you wear and put on: clothes, shoes, perfume and jewelry, picked to make you stand out.</p>
+        <div class="pay-logos"><span>Card</span><span>Bank transfer</span><span>USSD</span><span>Paystack</span></div>
+      </div>
+      <div><h4>Shop</h4>{% for c in nav_categories %}<a href="{% url 'category' c.slug %}">{{ c.name }}</a>{% endfor %}</div>
+      <div><h4>Account</h4><a href="{% url 'my_orders' %}">My orders</a><a href="{% url 'cart' %}">Shopping bag</a><a href="{% url 'login' %}">Sign in</a></div>
+      <div><h4>Help</h4><a href="#">Delivery</a><a href="#">Returns</a><a href="#">Contact us</a></div>
+    </div>
+    <div class="copy">© {% now "Y" %} Unique Shop. All rights reserved.</div>
+  </div>
+</footer>
+<script src="{% static 'store/js/app.js' %}"></script>
+</body>
+</html>

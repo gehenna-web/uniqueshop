@@ -1,0 +1,39 @@
+{% extends "store/base.html" %}
+{% load static humanize %}
+{% block title %}Your bag — Unique Shop{% endblock %}
+{% block content %}
+<div class="wrap">
+  <h1 style="margin-top:34px">Your bag</h1>
+  {% if items %}
+  <div class="two">
+    <div class="panel">
+      {% for r in items %}
+      <div class="line">
+        {% if r.product.image %}<img src="{{ r.product.image.url }}" alt="">{% else %}<div class="noimg"><img src="{% static 'store/img/logo-mark.svg' %}" alt="" style="width:40px"></div>{% endif %}
+        <div>
+          <h3><a href="{{ r.product.get_absolute_url }}">{{ r.product.name }}</a></h3>
+          <div class="muted" style="font-size:.85rem">{% if r.size %}Size {{ r.size }} · {% endif %}{{ CURRENCY }}{{ r.product.price|floatformat:0|intcomma }} each</div>
+          <form class="inline" method="post" action="{% url 'cart_update' r.key %}" style="margin-top:8px">{% csrf_token %}
+            <input type="number" name="qty" value="{{ r.qty }}" min="0" max="{{ r.product.stock }}">
+            <button class="btn sm ghost" type="submit">Update</button>
+          </form>
+          <form class="inline" method="post" action="{% url 'cart_remove' r.key %}">{% csrf_token %}<button class="link-btn">Remove</button></form>
+        </div>
+        <b>{{ CURRENCY }}{{ r.line_total|floatformat:0|intcomma }}</b>
+      </div>
+      {% endfor %}
+    </div>
+    <aside class="panel">
+      <h3>Order summary</h3>
+      <div class="sum"><span>Subtotal</span><span>{{ CURRENCY }}{{ total|floatformat:0|intcomma }}</span></div>
+      <div class="sum"><span>Delivery</span><span>Included</span></div>
+      <div class="sum total"><span>Total</span><span>{{ CURRENCY }}{{ total|floatformat:0|intcomma }}</span></div>
+      <a class="btn block" style="margin-top:14px" href="{% url 'checkout' %}">Checkout</a>
+      <p class="secure">🔒 Secure online payment</p>
+    </aside>
+  </div>
+  {% else %}
+  <div class="empty"><p>Your bag is empty.</p><a class="btn" href="{% url 'product_list' %}">Start shopping</a></div>
+  {% endif %}
+</div>
+{% endblock %}

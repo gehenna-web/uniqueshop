@@ -1,0 +1,20 @@
+{% extends "store/base.html" %}
+{% load humanize %}
+{% block title %}Order confirmed — Unique Shop{% endblock %}
+{% block bodyattrs %}data-confetti="1"{% endblock %}
+{% block content %}
+<div class="wrap"><div class="center-card panel">
+  <div class="big-ico">✓</div>
+  <h1>Order confirmed!</h1>
+  <p class="muted">Thank you, {{ order.full_name }}. Your payment was verified and your order is confirmed in our system.</p>
+  <span class="ref">{{ order.reference }}</span>
+  <div class="receipt">
+    {% for i in order.items.all %}
+      <div class="sum"><span>{{ i.quantity }} × {{ i.product_name }}{% if i.size %} ({{ i.size }}){% endif %}</span><span>{{ CURRENCY }}{{ i.line_total|floatformat:0|intcomma }}</span></div>
+    {% endfor %}
+    <div class="sum total"><span>Total paid</span><span>{{ CURRENCY }}{{ order.total|floatformat:0|intcomma }}</span></div>
+    <p class="muted" style="font-size:.85rem">Delivering to {{ order.address }}, {{ order.city }}, {{ order.state }}. We will call {{ order.phone }} if we need anything.</p>
+  </div>
+  <a class="btn" href="{% url 'product_list' %}">Keep shopping</a>
+</div></div>
+{% endblock %}

@@ -1,0 +1,15 @@
+{% extends "store/base.html" %}
+{% block title %}Create account — Unique Shop{% endblock %}
+{% block content %}
+<div class="wrap"><div class="auth panel">
+  <h1>Create account</h1>
+  <form method="post">{% csrf_token %}
+    {% for f in form %}
+      <label>{{ f.label }}</label>{{ f }}{{ f.errors }}
+      {% if f.help_text %}<div class="helptext">{{ f.help_text|safe }}</div>{% endif %}
+    {% endfor %}
+    <button class="btn block" type="submit">Sign up</button>
+  </form>
+  <p class="muted">Already have an account? <a href="{% url 'login' %}" style="color:var(--blue);font-weight:600">Sign in</a></p>
+</div></div>
+{% endblock %}

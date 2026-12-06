@@ -1,0 +1,25 @@
+{% extends "store/base.html" %}
+{% block title %}{% if category %}{{ category.name }}{% else %}Shop{% endif %} — Unique Shop{% endblock %}
+{% block content %}
+<section class="page-head"><div class="wrap">
+  <h1>{% if category %}{{ category.name }}{% elif q %}Results for “{{ q }}”{% else %}All products{% endif %}</h1>
+  <p class="muted">{% if category %}{{ category.tagline }}{% else %}Clothes, shoes, perfume and jewelry.{% endif %} · {{ products|length }} item{{ products|length|pluralize }}</p>
+</div></section>
+<div class="wrap">
+  <div class="toolbar">
+    <a class="chip {% if not category %}on{% endif %}" href="{% url 'product_list' %}">All</a>
+    {% for c in nav_categories %}<a class="chip {% if category.id == c.id %}on{% endif %}" href="{% url 'category' c.slug %}">{{ c.name }}</a>{% endfor %}
+    <form method="get" style="margin-left:auto">
+      {% if q %}<input type="hidden" name="q" value="{{ q }}">{% endif %}
+      <select class="sort" name="sort" onchange="this.form.submit()" aria-label="Sort">
+        <option value="new" {% if sort == 'new' %}selected{% endif %}>Newest</option>
+        <option value="low" {% if sort == 'low' %}selected{% endif %}>Price: low to high</option>
+        <option value="high" {% if sort == 'high' %}selected{% endif %}>Price: high to low</option>
+      </select>
+    </form>
+  </div>
+  <div class="grid" style="padding-bottom:60px">
+    {% for p in products %}{% include "store/_card.html" %}{% empty %}<p class="empty" style="grid-column:1/-1">Nothing found. Try another search.</p>{% endfor %}
+  </div>
+</div>
+{% endblock %}

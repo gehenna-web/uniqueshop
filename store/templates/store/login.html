@@ -1,0 +1,14 @@
+{% extends "store/base.html" %}
+{% block title %}Sign in — Unique Shop{% endblock %}
+{% block content %}
+<div class="wrap"><div class="auth panel">
+  <h1>Welcome back</h1>
+  <form method="post">{% csrf_token %}
+    {{ form.non_field_errors }}
+    <label>Username</label>{{ form.username }}{{ form.username.errors }}
+    <label>Password</label>{{ form.password }}{{ form.password.errors }}
+    <button class="btn block" type="submit">Sign in</button>
+  </form>
+  <p class="muted">New here? <a href="{% url 'signup' %}" style="color:var(--blue);font-weight:600">Create an account</a></p>
+</div></div>
+{% endblock %}

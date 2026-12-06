@@ -1,0 +1,25 @@
+{% extends "store/base.html" %}
+{% load humanize %}
+{% block title %}Checkout — Unique Shop{% endblock %}
+{% block content %}
+<div class="wrap">
+  <h1 style="margin-top:34px">Checkout</h1>
+  <div class="two">
+    <form class="panel stack" method="post">{% csrf_token %}
+      <h3>Delivery details</h3>
+      {% for f in form %}
+        <div>{{ f }}{{ f.errors }}</div>
+      {% endfor %}
+      <button class="btn block" type="submit">Place order &amp; pay {{ CURRENCY }}{{ total|floatformat:0|intcomma }}</button>
+      <p class="secure">🔒 Your order is saved first, then you pay securely. It is only shown as <b>placed</b> after payment is confirmed.</p>
+    </form>
+    <aside class="panel">
+      <h3>Your items</h3>
+      {% for r in items %}
+        <div class="sum"><span>{{ r.qty }} × {{ r.product.name }}{% if r.size %} ({{ r.size }}){% endif %}</span><span>{{ CURRENCY }}{{ r.line_total|floatformat:0|intcomma }}</span></div>
+      {% endfor %}
+      <div class="sum total"><span>Total</span><span>{{ CURRENCY }}{{ total|floatformat:0|intcomma }}</span></div>
+    </aside>
+  </div>
+</div>
+{% endblock %}
