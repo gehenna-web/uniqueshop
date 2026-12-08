@@ -1,3 +1,10 @@
+import hashlib
+import hmac
+import json
+import logging
+import re
+from decimal import Decimal
+
 import requests
 from django.conf import settings
 from django.contrib import messages
@@ -5,23 +12,45 @@ from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.db.models import Q
-from django.http import Http404
+from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
-from django.views.decorators.http import require_POST
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_GET, require_POST
 
+from . import notifications
 from .cart import Cart
+from .countries import COUNTRY_NAMES
+from .currency import (CURRENCIES, charge_currency, convert, detect_country, format_money,
+                       get_currency, quantize, rate_from_ngn)
 from .forms import CheckoutForm, SignUpForm
 from .models import Category, Order, OrderItem, Product
+from .shipping import find_zone, shipping_for
 
+log = logging.getLogger(__name__)
 PAYSTACK_BASE = "https://api.paystack.co"
 SIZES = ["XS", "S", "M", "L", "XL", "XXL"]
+
+
+def _int(value, default=1):
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return default
+
+
+def _safe_next(request, fallback):
+    nxt = request.POST.get("next") or request.GET.get("next") or ""
+    ok = url_has_allowed_host_and_scheme(nxt, allowed_hosts={request.get_host()},
+                                         require_https=request.is_secure())
+    return nxt if ok else fallback
 
 
 # ---------------------------------------------------------------- catalogue
 def home(request):
     with_photos = Product.objects.filter(is_active=True).exclude(image="")
-    ring = list(with_photos.filter(featured=True)[:6]) or list(Product.objects.filter(is_active=True)[:6])
+    ring = list(with_photos.filter(featured=True)[:8]) or list(Product.objects.filter(is_active=True)[:8])
     return render(request, "store/home.html", {
         "ring": ring,
         "featured": Product.objects.filter(is_active=True, featured=True)[:8],
@@ -53,14 +82,23 @@ def product_detail(request, slug):
                   {"product": product, "related": related, "sizes": wearable_sizes})
 
 
+# ---------------------------------------------------------------- currency
+@require_POST
+def set_currency(request):
+    code = request.POST.get("code", "")
+    if code in CURRENCIES:
+        request.session["currency"] = code
+    return redirect(_safe_next(request, "home"))
+
+
 # --------------------------------------------------------------------- cart
 @require_POST
 def cart_add(request, product_id):
     product = get_object_or_404(Product, pk=product_id, is_active=True)
-    qty = max(1, int(request.POST.get("qty", 1) or 1))
+    qty = max(1, _int(request.POST.get("qty"), 1))
     Cart(request).add(product, qty, request.POST.get("size", ""))
     messages.success(request, f"{product.name} added to your bag.")
-    return redirect(request.POST.get("next") or "cart")
+    return redirect(_safe_next(request, "cart"))
 
 
 def cart_view(request):
@@ -70,7 +108,7 @@ def cart_view(request):
 
 @require_POST
 def cart_update(request, key):
-    Cart(request).set_qty(key, int(request.POST.get("qty", 1) or 0))
+    Cart(request).set_qty(key, _int(request.POST.get("qty"), 1))
     return redirect("cart")
 
 
@@ -97,6 +135,38 @@ def _get_my_order(request, reference):
     return order
 
 
+def _charge_amount(total_ngn, code):
+    """Naira total -> amount in the charge currency, to 2 decimals."""
+    if code == "NGN":
+        return quantize(total_ngn)
+    return quantize(Decimal(total_ngn) * rate_from_ngn(code))
+
+
+def build_quote(request, country, cart_total):
+    """Delivery fee, grand total and charge note for a country, as display text."""
+    fee, zone = shipping_for(country, cart_total)
+    total = Decimal(cart_total) + fee
+    shown = get_currency(request)
+    charged_in = charge_currency(shown)
+    note = ""
+    if charged_in != shown:
+        note = f"You will be charged {format_money(_charge_amount(total, charged_in), charged_in)} {charged_in}."
+    return {
+        "fee": fee, "total": total, "zone": zone,
+        "fee_text": "Free" if fee == 0 else format_money(convert(fee, shown), shown),
+        "total_text": format_money(convert(total, shown), shown),
+        "eta": f"Delivery in {zone.eta}" if zone else "",
+        "charge_note": note,
+    }
+
+
+@require_GET
+def checkout_quote(request):
+    country = request.GET.get("country", "NG").upper()
+    q = build_quote(request, country, Cart(request).total())
+    return JsonResponse({k: q[k] for k in ("fee_text", "total_text", "eta", "charge_note")})
+
+
 def checkout(request):
     cart = Cart(request)
     items = cart.items()
@@ -104,9 +174,10 @@ def checkout(request):
         messages.info(request, "Your bag is empty.")
         return redirect("product_list")
 
-    initial = {}
+    detected = detect_country(request)
+    initial = {"country": detected if detected in COUNTRY_NAMES else "NG"}
     if request.user.is_authenticated:
-        initial = {"full_name": request.user.get_full_name(), "email": request.user.email}
+        initial.update({"full_name": request.user.get_full_name(), "email": request.user.email})
     form = CheckoutForm(request.POST or None, initial=initial)
 
     if request.method == "POST" and form.is_valid():
@@ -115,10 +186,19 @@ def checkout(request):
             if row["qty"] > row["product"].stock:
                 messages.error(request, f"Sorry, only {row['product'].stock} of {row['product'].name} left.")
                 return redirect("cart")
+        subtotal = cart.total()
+        fee, _zone = shipping_for(form.cleaned_data["country"], subtotal)
+        code = charge_currency(get_currency(request))
+        rate = Decimal("1") if code == "NGN" else rate_from_ngn(code)
+        total = subtotal + fee
         with transaction.atomic():
             order = form.save(commit=False)
             order.user = request.user if request.user.is_authenticated else None
-            order.total = cart.total()
+            order.shipping_fee = fee
+            order.total = total
+            order.currency = code
+            order.exchange_rate = rate
+            order.charge_total = _charge_amount(total, code)
             order.status = Order.PENDING
             order.save()  # <- the order now exists in the DATABASE (pending)
             OrderItem.objects.bulk_create([
@@ -129,7 +209,10 @@ def checkout(request):
         _remember_order(request, order)
         return redirect("pay", reference=order.reference)
 
-    return render(request, "store/checkout.html", {"form": form, "items": items, "total": cart.total()})
+    country = form["country"].value() or initial["country"]
+    quote = build_quote(request, country, cart.total())
+    return render(request, "store/checkout.html",
+                  {"form": form, "items": items, "total": cart.total(), "quote": quote})
 
 
 # ------------------------------------------------------------------ payment
@@ -140,16 +223,21 @@ def pay(request, reference):
         return redirect("order_confirmed", reference=order.reference)
 
     if settings.PAYSTACK_SECRET_KEY:
+        # A fresh reference per attempt: Paystack refuses to reuse one.
+        order.attempts += 1
+        order.paystack_ref = f"{order.reference}-{order.attempts}"
+        order.save(update_fields=["attempts", "paystack_ref"])
         try:
             resp = requests.post(
                 f"{PAYSTACK_BASE}/transaction/initialize",
                 headers={"Authorization": f"Bearer {settings.PAYSTACK_SECRET_KEY}"},
                 json={
                     "email": order.email,
-                    "amount": int(order.total * 100),  # kobo
-                    "reference": order.reference,
-                    "currency": "NGN",
+                    "amount": order.amount_minor,
+                    "currency": order.currency,
+                    "reference": order.paystack_ref,
                     "callback_url": f"{settings.SITE_URL}/pay/verify/{order.reference}/",
+                    "metadata": {"order": order.reference, "customer": order.full_name},
                 },
                 timeout=20,
             )
@@ -159,7 +247,9 @@ def pay(request, reference):
             return redirect("order_pending", reference=order.reference)
         if data.get("status"):
             return redirect(data["data"]["authorization_url"])
-        messages.error(request, "Payment could not be started. Please try again.")
+        log.error("Paystack initialize failed for %s: %s", order.reference, data.get("message"))
+        hint = f" ({data.get('message')})" if settings.DEBUG else ""
+        messages.error(request, f"Payment could not be started. Please try again.{hint}")
         return redirect("order_pending", reference=order.reference)
 
     # No Paystack key configured -> clearly-labelled demo gateway (development only).
@@ -167,20 +257,30 @@ def pay(request, reference):
 
 
 def _mark_paid(order):
-    """Atomically flip an order to PAID and deduct stock (idempotent)."""
+    """Atomically flip an order to PAID and deduct stock. Safe to call twice."""
+    changed = False
     with transaction.atomic():
         order = Order.objects.select_for_update().get(pk=order.pk)
-        if order.status in Order.CONFIRMED_STATES:
-            return order
-        order.status = Order.PAID
-        order.paid_at = timezone.now()
-        order.save(update_fields=["status", "paid_at"])
-        for item in order.items.select_related("product"):
-            if item.product:
-                p = Product.objects.select_for_update().get(pk=item.product_id)
-                p.stock = max(p.stock - item.quantity, 0)
-                p.save(update_fields=["stock"])
+        if order.status not in Order.CONFIRMED_STATES:
+            order.status = Order.PAID
+            order.paid_at = timezone.now()
+            order.save(update_fields=["status", "paid_at"])
+            for item in order.items.select_related("product"):
+                if item.product:
+                    p = Product.objects.select_for_update().get(pk=item.product_id)
+                    p.stock = max(p.stock - item.quantity, 0)
+                    p.save(update_fields=["stock"])
+            changed = True
+    if changed:
+        notifications.order_confirmed(order)
     return order
+
+
+def _payment_matches(order, data):
+    """Paystack's record must be a success, in the right currency, for the right amount."""
+    return (data.get("status") == "success"
+            and data.get("currency", order.currency) == order.currency
+            and int(data.get("amount", 0)) == order.amount_minor)
 
 
 def verify_payment(request, reference):
@@ -193,13 +293,11 @@ def verify_payment(request, reference):
     if settings.PAYSTACK_SECRET_KEY:
         try:
             resp = requests.get(
-                f"{PAYSTACK_BASE}/transaction/verify/{order.reference}",
+                f"{PAYSTACK_BASE}/transaction/verify/{order.paystack_ref or order.reference}",
                 headers={"Authorization": f"Bearer {settings.PAYSTACK_SECRET_KEY}"},
                 timeout=20,
             )
-            data = resp.json().get("data", {})
-            verified = (data.get("status") == "success"
-                        and int(data.get("amount", 0)) == int(order.total * 100))
+            verified = _payment_matches(order, resp.json().get("data", {}))
         except (requests.RequestException, ValueError):
             verified = False
 
@@ -213,9 +311,35 @@ def verify_payment(request, reference):
     return redirect("order_pending", reference=order.reference)
 
 
+@csrf_exempt
+@require_POST
+def paystack_webhook(request):
+    """Paystack calls this server-to-server, so orders confirm even if the customer
+    closes the tab after paying. Every call is signature-checked."""
+    secret = settings.PAYSTACK_SECRET_KEY
+    if not secret:
+        return HttpResponse(status=404)
+    expected = hmac.new(secret.encode(), request.body, hashlib.sha512).hexdigest()
+    if not hmac.compare_digest(request.headers.get("X-Paystack-Signature", ""), expected):
+        return HttpResponse(status=401)
+    try:
+        event = json.loads(request.body)
+    except ValueError:
+        return HttpResponse(status=400)
+
+    if event.get("event") == "charge.success":
+        data = event.get("data") or {}
+        ref = data.get("reference", "")
+        order = (Order.objects.filter(reference=ref).first()
+                 or Order.objects.filter(reference=re.sub(r"-\d+$", "", ref)).first())
+        if order and _payment_matches(order, data):
+            _mark_paid(order)
+    return HttpResponse(status=200)
+
+
 @require_POST
 def demo_pay(request, reference):
-    """DEVELOPMENT ONLY: simulates a successful payment when no Paystack key is set."""
+    """DEVELOPMENT ONLY: simulates a payment when no Paystack key is set."""
     if settings.PAYSTACK_SECRET_KEY or not settings.DEBUG:
         raise Http404
     order = _get_my_order(request, reference)
@@ -241,13 +365,46 @@ def order_pending(request, reference):
     order = _get_my_order(request, reference)
     if order.is_confirmed:
         return redirect("order_confirmed", reference=order.reference)
-    if order.status == Order.FAILED:
+    was_failed = order.status == Order.FAILED
+    if was_failed:
         order.status = Order.PENDING   # allow another attempt
         order.save(update_fields=["status"])
-        was_failed = True
-    else:
-        was_failed = False
     return render(request, "store/order_pending.html", {"order": order, "was_failed": was_failed})
+
+
+# ----------------------------------------------------------------- tracking
+def _timeline(order):
+    reached = {Order.PENDING: 0, Order.FAILED: 0, Order.CANCELLED: 0,
+               Order.PAID: 1, Order.SHIPPED: 2, Order.DELIVERED: 3}[order.status]
+    labels = ["Order placed", "Payment confirmed", "Shipped", "Delivered"]
+    return [{"label": label, "done": i <= reached, "current": i == reached}
+            for i, label in enumerate(labels)]
+
+
+def _track_context(order):
+    zone = find_zone(order.country)
+    return {"order": order, "steps": _timeline(order),
+            "country_name": COUNTRY_NAMES.get(order.country, order.country),
+            "eta": zone.eta if zone else ""}
+
+
+def order_status(request, reference):
+    order = _get_my_order(request, reference)
+    return render(request, "store/track.html", _track_context(order))
+
+
+def track_order(request):
+    """Look up an order with its number + the email used at checkout."""
+    ref = request.GET.get("ref", "").strip()
+    email = request.GET.get("email", "").strip()
+    ctx = {"ref": ref, "email": email, "error": ""}
+    if ref or email:
+        order = Order.objects.filter(reference__iexact=ref, email__iexact=email).first()
+        if order:
+            ctx.update(_track_context(order))
+        else:
+            ctx["error"] = "We could not find an order with that number and email."
+    return render(request, "store/track.html", ctx)
 
 
 # ------------------------------------------------------------------ account

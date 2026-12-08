@@ -1,24 +1,28 @@
 {% extends "store/base.html" %}
-{% load humanize %}
+{% load shop %}
 {% block title %}Checkout — Unique Shop{% endblock %}
 {% block content %}
 <div class="wrap">
   <h1 style="margin-top:34px">Checkout</h1>
   <div class="two">
-    <form class="panel stack" method="post">{% csrf_token %}
+    <form class="panel stack" method="post" id="checkout-form">{% csrf_token %}
       <h3>Delivery details</h3>
       {% for f in form %}
         <div>{{ f }}{{ f.errors }}</div>
       {% endfor %}
-      <button class="btn block" type="submit">Place order &amp; pay {{ CURRENCY }}{{ total|floatformat:0|intcomma }}</button>
+      <button class="btn block" type="submit">Place order &amp; pay <span id="pay-total">{{ quote.total_text }}</span></button>
       <p class="secure">🔒 Your order is saved first, then you pay securely. It is only shown as <b>placed</b> after payment is confirmed.</p>
     </form>
-    <aside class="panel">
+    <aside class="panel" data-quote-url="{% url 'checkout_quote' %}">
       <h3>Your items</h3>
       {% for r in items %}
-        <div class="sum"><span>{{ r.qty }} × {{ r.product.name }}{% if r.size %} ({{ r.size }}){% endif %}</span><span>{{ CURRENCY }}{{ r.line_total|floatformat:0|intcomma }}</span></div>
+        <div class="sum"><span>{{ r.qty }} × {{ r.product.name }}{% if r.size %} ({{ r.size }}){% endif %}</span><span>{% money r.line_total %}</span></div>
       {% endfor %}
-      <div class="sum total"><span>Total</span><span>{{ CURRENCY }}{{ total|floatformat:0|intcomma }}</span></div>
+      <div class="sum" style="border-top:1px solid var(--line);margin-top:6px"><span>Subtotal</span><span>{% money total %}</span></div>
+      <div class="sum"><span>Delivery</span><span id="ship-fee">{{ quote.fee_text }}</span></div>
+      <div class="sum total"><span>Total</span><span id="grand-total">{{ quote.total_text }}</span></div>
+      <p class="muted ship-eta" id="ship-eta">{{ quote.eta }}</p>
+      <p class="charge-note" id="charge-note" {% if not quote.charge_note %}hidden{% endif %}>{{ quote.charge_note }}</p>
     </aside>
   </div>
 </div>

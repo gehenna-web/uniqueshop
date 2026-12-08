@@ -1,4 +1,4 @@
-{% load static humanize %}
+{% load static shop %}
 <article class="card reveal">
   <a href="{{ p.get_absolute_url }}">
     <div class="pic">
@@ -10,7 +10,7 @@
     <div class="info">
       <div class="cat-name">{{ p.category.name }}</div>
       <h3>{{ p.name }}</h3>
-      <div class="row"><span class="price">{{ CURRENCY }}{{ p.price|floatformat:0|intcomma }}{% if p.old_price %}<s>{{ CURRENCY }}{{ p.old_price|floatformat:0|intcomma }}</s>{% endif %}</span></div>
+      <div class="row"><span class="price">{% money p.price %}{% if p.old_price %}<s>{% money p.old_price %}</s>{% endif %}</span></div>
     </div>
     <span class="glare"></span>
   </a>

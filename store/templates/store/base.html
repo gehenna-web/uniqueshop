@@ -1,4 +1,4 @@
-{% load static humanize %}<!doctype html>
+{% load static %}<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -31,6 +31,12 @@
       <input name="q" placeholder="Search dresses, sneakers, perfume…" value="{{ q|default:'' }}" aria-label="Search">
     </form>
     <div class="icons">
+      <form class="cur" method="post" action="{% url 'set_currency' %}">{% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <select name="code" onchange="this.form.submit()" aria-label="Currency" title="Currency">
+          {% for code, sym, name in currency_choices %}<option value="{{ code }}" {% if code == currency %}selected{% endif %}>{{ sym }} {{ code }}</option>{% endfor %}
+        </select>
+      </form>
       {% if user.is_authenticated %}
         <a class="icon-btn" href="{% url 'my_orders' %}" title="My orders"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg></a>
       {% else %}
@@ -55,11 +61,11 @@
       <div>
         <a class="brand" href="{% url 'home' %}"><img src="{% static 'store/img/logo-mark.svg' %}" alt=""><span class="brand-text">Unique <b>Shop</b></span></a>
         <p class="muted" style="max-width:300px">Everything you wear and put on: clothes, shoes, perfume and jewelry, picked to make you stand out.</p>
-        <div class="pay-logos"><span>Card</span><span>Bank transfer</span><span>USSD</span><span>Paystack</span></div>
+        <div class="pay-logos"><span>Visa</span><span>Mastercard</span><span>Verve</span><span>Bank transfer</span><span>USSD</span><span>Paystack</span></div>
       </div>
       <div><h4>Shop</h4>{% for c in nav_categories %}<a href="{% url 'category' c.slug %}">{{ c.name }}</a>{% endfor %}</div>
-      <div><h4>Account</h4><a href="{% url 'my_orders' %}">My orders</a><a href="{% url 'cart' %}">Shopping bag</a><a href="{% url 'login' %}">Sign in</a></div>
-      <div><h4>Help</h4><a href="#">Delivery</a><a href="#">Returns</a><a href="#">Contact us</a></div>
+      <div><h4>Account</h4><a href="{% url 'my_orders' %}">My orders</a><a href="{% url 'track_order' %}">Track an order</a><a href="{% url 'cart' %}">Shopping bag</a><a href="{% url 'login' %}">Sign in</a></div>
+      <div><h4>Help</h4><a href="{% url 'track_order' %}">Delivery &amp; tracking</a><a href="#">Returns</a><a href="#">Contact us</a></div>
     </div>
     <div class="copy">© {% now "Y" %} Unique Shop. All rights reserved.</div>
   </div>

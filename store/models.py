@@ -91,8 +91,19 @@ class Order(models.Model):
     address = models.CharField(max_length=255)
     city = models.CharField(max_length=80)
     state = models.CharField(max_length=80)
+    country = models.CharField(max_length=2, default="NG")
+    # `total` and `shipping_fee` are always in naira (the shop's base currency).
+    shipping_fee = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("0"))
     total = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("0"))
+    # What the customer is actually charged (NGN, or USD for customers abroad).
+    currency = models.CharField(max_length=3, default="NGN")
+    exchange_rate = models.DecimalField(max_digits=22, decimal_places=12, default=Decimal("1"))
+    charge_total = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("0"))
+    paystack_ref = models.CharField(max_length=60, blank=True, db_index=True)
+    attempts = models.PositiveSmallIntegerField(default=0)
     status = models.CharField(max_length=12, choices=STATUS_CHOICES, default=PENDING)
+    courier = models.CharField(max_length=80, blank=True)
+    tracking_number = models.CharField(max_length=80, blank=True)
     created = models.DateTimeField(auto_now_add=True)
     paid_at = models.DateTimeField(null=True, blank=True)
 
@@ -108,8 +119,51 @@ class Order(models.Model):
     def is_confirmed(self):
         return self.status in self.CONFIRMED_STATES
 
+    @property
+    def amount_to_charge(self):
+        """Amount in the charge currency (older orders only have the naira total)."""
+        return self.charge_total if self.charge_total > 0 else self.total
+
+    @property
+    def amount_minor(self):
+        """Amount in kobo / cents, as Paystack expects."""
+        return int((self.amount_to_charge * 100).to_integral_value())
+
+    @property
+    def subtotal(self):
+        return self.total - self.shipping_fee
+
     def __str__(self):
         return f"{self.reference} ({self.get_status_display()})"
+
+
+class ShippingZone(models.Model):
+    """Delivery price and time for a set of countries. Edit these in the admin."""
+    name = models.CharField(max_length=80)
+    countries = models.CharField(
+        max_length=900,
+        help_text="Comma-separated 2-letter country codes, e.g. NG or GH,KE,ZA. "
+                  "Use * for 'everywhere else'.")
+    fee = models.DecimalField("Delivery fee (NGN)", max_digits=12, decimal_places=2)
+    free_over = models.DecimalField("Free delivery over (NGN)", max_digits=12, decimal_places=2,
+                                    null=True, blank=True)
+    min_days = models.PositiveSmallIntegerField(default=2)
+    max_days = models.PositiveSmallIntegerField(default=5)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["id"]
+
+    @property
+    def country_list(self):
+        return [c.strip().upper() for c in self.countries.split(",") if c.strip()]
+
+    @property
+    def eta(self):
+        return f"{self.min_days}-{self.max_days} working days"
+
+    def __str__(self):
+        return self.name
 
 
 class OrderItem(models.Model):

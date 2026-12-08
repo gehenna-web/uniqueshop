@@ -1,5 +1,5 @@
 {% extends "store/base.html" %}
-{% load humanize %}
+{% load shop %}
 {% block title %}My orders — Unique Shop{% endblock %}
 {% block content %}
 <div class="wrap" style="padding-bottom:60px">
@@ -7,9 +7,10 @@
   {% for o in orders %}
     <div class="panel" style="margin-bottom:16px">
       <div class="sum"><span><span class="ref" style="margin:0">{{ o.reference }}</span></span><span class="status-pill {{ o.status }}">{{ o.get_status_display }}</span></div>
-      {% for i in o.items.all %}<div class="sum muted"><span>{{ i.quantity }} × {{ i.product_name }}</span><span>{{ CURRENCY }}{{ i.line_total|floatformat:0|intcomma }}</span></div>{% endfor %}
-      <div class="sum total"><span>Total</span><span>{{ CURRENCY }}{{ o.total|floatformat:0|intcomma }}</span></div>
-      {% if not o.is_confirmed %}<a class="btn sm" href="{% url 'pay' o.reference %}">Complete payment</a>{% endif %}
+      {% for i in o.items.all %}<div class="sum muted"><span>{{ i.quantity }} × {{ i.product_name }}</span><span>{% order_money o i.line_total %}</span></div>{% endfor %}
+      <div class="sum total"><span>Total</span><span>{% charged o %}</span></div>
+      {% if o.is_confirmed %}<a class="btn sm ghost" href="{% url 'order_status' o.reference %}">Track order</a>
+      {% else %}<a class="btn sm" href="{% url 'pay' o.reference %}">Complete payment</a>{% endif %}
     </div>
   {% empty %}<p class="empty">No orders yet.</p>{% endfor %}
 </div>

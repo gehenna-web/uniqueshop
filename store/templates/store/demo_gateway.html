@@ -1,5 +1,5 @@
 {% extends "store/base.html" %}
-{% load humanize %}
+{% load shop %}
 {% block title %}Demo payment — Unique Shop{% endblock %}
 {% block content %}
 <div class="wrap"><div class="center-card panel">
@@ -7,7 +7,7 @@
   <h1>Demo payment page</h1>
   <p class="muted">No Paystack key is set, so this is a <b>development-only</b> test gateway. Add <code>PAYSTACK_SECRET_KEY</code> to go live with real card, transfer and USSD payments.</p>
   <span class="ref">{{ order.reference }}</span>
-  <p><b>Amount: {{ CURRENCY }}{{ order.total|floatformat:0|intcomma }}</b></p>
+  <p><b>Amount: {% charged order %}</b></p>
   <form method="post" action="{% url 'demo_pay' order.reference %}" style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap">{% csrf_token %}
     <button class="btn" name="result" value="success">Simulate successful payment</button>
     <button class="btn ghost" name="result" value="fail">Simulate failed payment</button>

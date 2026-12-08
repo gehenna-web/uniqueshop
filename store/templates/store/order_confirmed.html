@@ -1,5 +1,5 @@
 {% extends "store/base.html" %}
-{% load humanize %}
+{% load shop %}
 {% block title %}Order confirmed — Unique Shop{% endblock %}
 {% block bodyattrs %}data-confetti="1"{% endblock %}
 {% block content %}
@@ -10,11 +10,13 @@
   <span class="ref">{{ order.reference }}</span>
   <div class="receipt">
     {% for i in order.items.all %}
-      <div class="sum"><span>{{ i.quantity }} × {{ i.product_name }}{% if i.size %} ({{ i.size }}){% endif %}</span><span>{{ CURRENCY }}{{ i.line_total|floatformat:0|intcomma }}</span></div>
+      <div class="sum"><span>{{ i.quantity }} × {{ i.product_name }}{% if i.size %} ({{ i.size }}){% endif %}</span><span>{% order_money order i.line_total %}</span></div>
     {% endfor %}
-    <div class="sum total"><span>Total paid</span><span>{{ CURRENCY }}{{ order.total|floatformat:0|intcomma }}</span></div>
+    <div class="sum"><span>Delivery</span><span>{% if order.shipping_fee %}{% order_money order order.shipping_fee %}{% else %}Free{% endif %}</span></div>
+    <div class="sum total"><span>Total paid</span><span>{% charged order %}</span></div>
     <p class="muted" style="font-size:.85rem">Delivering to {{ order.address }}, {{ order.city }}, {{ order.state }}. We will call {{ order.phone }} if we need anything.</p>
   </div>
-  <a class="btn" href="{% url 'product_list' %}">Keep shopping</a>
+  <a class="btn" href="{% url 'order_status' order.reference %}">Track this order</a>
+  <a class="btn ghost" href="{% url 'product_list' %}">Keep shopping</a>
 </div></div>
 {% endblock %}

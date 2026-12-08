@@ -1,5 +1,5 @@
 {% extends "store/base.html" %}
-{% load static humanize %}
+{% load static shop %}
 {% block content %}
 <section class="hero">
   <svg class="spark" style="left:6%;top:18%" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0l2.5 9.5L24 12l-9.5 2.5L12 24l-2.5-9.5L0 12l9.5-2.5z"/></svg>
@@ -20,17 +20,24 @@
         <div><b>24/7</b><span>Order tracking</span></div>
       </div>
     </div>
-    <div class="scene" aria-hidden="true">
-      <div class="rig">
-        <div class="ring" style="--n: {{ ring|length|default:6 }}">
-          {% for p in ring %}
-          <a class="face" href="{{ p.get_absolute_url }}" style="--i: {{ forloop.counter0 }}">
-            {% if p.image %}<img src="{{ p.image.url }}" alt="">{% else %}<div class="noimg"><img src="{% static 'store/img/logo-mark.svg' %}" alt="" style="width:60px;height:60px"></div>{% endif %}
-            <span>{{ p.name|truncatechars:18 }} <i>{{ CURRENCY }}{{ p.price|floatformat:0|intcomma }}</i></span>
-          </a>
-          {% endfor %}
+    <div class="ring-wrap">
+      <div class="scene" tabindex="0" role="group" aria-label="Featured products. Drag, swipe or use the arrow keys to rotate.">
+        <div class="rig">
+          <div class="ring" style="--n: {{ ring|length|default:6 }}">
+            {% for p in ring %}
+            <a class="face" href="{{ p.get_absolute_url }}" style="--i: {{ forloop.counter0 }}" draggable="false">
+              {% if p.image %}<img src="{{ p.image.url }}" alt="{{ p.name }}" draggable="false">{% else %}<div class="noimg"><img src="{% static 'store/img/logo-mark.svg' %}" alt="" style="width:60px;height:60px"></div>{% endif %}
+              <span>{{ p.name|truncatechars:18 }} <i>{% money p.price %}</i></span>
+            </a>
+            {% endfor %}
+          </div>
+          <div class="floor"></div>
         </div>
-        <div class="floor"></div>
+      </div>
+      <div class="ring-ctl">
+        <button type="button" class="ring-btn" data-ring="-1" aria-label="Previous product">&#8249;</button>
+        <span class="ring-hint">Drag or swipe to spin</span>
+        <button type="button" class="ring-btn" data-ring="1" aria-label="Next product">&#8250;</button>
       </div>
     </div>
   </div>

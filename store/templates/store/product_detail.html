@@ -1,5 +1,5 @@
 {% extends "store/base.html" %}
-{% load static humanize %}
+{% load static shop %}
 {% block title %}{{ product.name }} — Unique Shop{% endblock %}
 {% block content %}
 <div class="wrap">
@@ -13,7 +13,7 @@
     <div>
       <a class="muted" href="{% url 'category' product.category.slug %}">← {{ product.category.name }}</a>
       <h1 style="margin-top:8px">{{ product.name }}</h1>
-      <div class="price-big">{{ CURRENCY }}{{ product.price|floatformat:0|intcomma }}{% if product.old_price %}<s>{{ CURRENCY }}{{ product.old_price|floatformat:0|intcomma }}</s>{% endif %}</div>
+      <div class="price-big">{% money product.price %}{% if product.old_price %}<s>{% money product.old_price %}</s>{% endif %}</div>
       <p class="muted">{{ product.description }}</p>
 
       {% if product.stock > 0 %}
@@ -33,9 +33,9 @@
       {% else %}<p class="tag out" style="position:static;display:inline-block">Sold out</p>{% endif %}
 
       <div class="trust">
-        <div>Pay securely online (card, transfer or USSD)</div>
-        <div>Your order is confirmed in our system before it ships</div>
-        <div>Easy returns within 7 days</div>
+        <div>Pay securely online with Visa, Mastercard, Verve, bank transfer or USSD</div>
+        <div>We deliver worldwide. The delivery fee is shown at checkout</div>
+        <div>Your order is confirmed in our system before it ships, and you can track it</div>
       </div>
     </div>
   </div>

@@ -1,0 +1,56 @@
+{% extends "store/base.html" %}
+{% load shop %}
+{% block title %}Track your order — Unique Shop{% endblock %}
+{% block content %}
+<div class="wrap" style="padding-bottom:70px">
+  <div class="center-card panel" style="margin-top:40px">
+    {% if order %}
+      <h1>Order tracking</h1>
+      <span class="ref">{{ order.reference }}</span>
+      <p class="muted">Placed {{ order.created|date:"j M Y" }} · {{ country_name }}{% if eta %} · Delivery in {{ eta }}{% endif %}</p>
+
+      {% if order.status == 'cancelled' %}
+        <p class="charge-note">This order was cancelled.</p>
+      {% else %}
+      <ol class="timeline">
+        {% for s in steps %}
+          <li class="{% if s.done %}done{% endif %} {% if s.current %}now{% endif %}"><i></i><span>{{ s.label }}</span></li>
+        {% endfor %}
+      </ol>
+      {% endif %}
+
+      {% if not order.is_confirmed and order.status != 'cancelled' %}
+        <p class="muted">We have not confirmed your payment yet.</p>
+        <a class="btn" href="{% url 'pay' order.reference %}">Complete payment</a>
+      {% endif %}
+
+      {% if order.tracking_number %}
+        <div class="receipt">
+          <div class="sum"><span>Courier</span><span>{{ order.courier|default:"-" }}</span></div>
+          <div class="sum"><span>Tracking number</span><b>{{ order.tracking_number }}</b></div>
+        </div>
+      {% elif order.status == 'paid' %}
+        <p class="muted">Payment confirmed. We are packing your order and will add the tracking number here once it ships.</p>
+      {% endif %}
+
+      <div class="receipt">
+        {% for i in order.items.all %}
+          <div class="sum"><span>{{ i.quantity }} × {{ i.product_name }}{% if i.size %} ({{ i.size }}){% endif %}</span><span>{% order_money order i.line_total %}</span></div>
+        {% endfor %}
+        <div class="sum total"><span>Total</span><span>{% charged order %}</span></div>
+      </div>
+      <p class="muted" style="font-size:.85rem">Delivering to {{ order.address }}, {{ order.city }}, {{ order.state }}.</p>
+      <a class="btn ghost" href="{% url 'track_order' %}">Track another order</a>
+    {% else %}
+      <h1>Track your order</h1>
+      <p class="muted">Enter your order number and the email you used at checkout.</p>
+      {% if error %}<p class="charge-note">{{ error }}</p>{% endif %}
+      <form class="stack" method="get" style="text-align:left">
+        <input name="ref" placeholder="Order number, e.g. US-1A2B3C4D5E6F" value="{{ ref }}" required>
+        <input name="email" type="email" placeholder="Email used at checkout" value="{{ email }}" required>
+        <button class="btn block" type="submit">Track order</button>
+      </form>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
